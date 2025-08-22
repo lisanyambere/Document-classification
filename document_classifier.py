@@ -171,9 +171,9 @@ class DocumentClassifier:
             try:
                 model.fit(X_train, y_train)
                 self.models[name] = model
-                print(f"✓ {name} trained successfully")
+                print(f"SUCCESS: {name} trained successfully")
             except Exception as e:
-                print(f"✗ {name} failed: {str(e)}")
+                print(f"FAILED: {name} failed: {str(e)}")
     
     def evaluate_models(self, X_test, y_test):
         """Evaluate all trained models"""        
@@ -270,9 +270,19 @@ class DocumentClassifier:
         if model_name is None:
             model_name = self.best_model_name
         
+        # Check if models exist and are trained
+        if not hasattr(self, 'models') or not self.models or model_name is None:
+            print("No trained models available for feature importance analysis.")
+            return None
+            
         model = self.models[model_name]
         
         if hasattr(model, 'feature_importances_'):
+            # Check if feature_columns exists, if not skip analysis
+            if not hasattr(self, 'feature_columns') or self.feature_columns is None:
+                print(f"Feature columns not available for {model_name}. Skipping feature importance analysis.")
+                return None
+                
             # Get feature names
             feature_names = [col for col in self.feature_columns if col != 'processed_text']
             

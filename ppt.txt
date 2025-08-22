@@ -1,0 +1,196 @@
+Document Classification
+Dennis Kevogo
+
+Problem Definition
+Organizations face a significant challenge in efficiently and accurately classifying large amounts of documents-including emails, reports, and messages-at a scale of a million items per hour with acceptable accuracy. While advanced AI solutions such as Retrieval-Augmented Generation (RAG) and Large Language Models (LLMs) offer powerful classification capabilities, off-the-shelf LLMs are typically too slow and expensive to deploy at this scale, creating a bottleneck that hinders the scalable and cost-effective adoption of AI-driven classification systems in environments where both speed and accuracy are essential.
+
+Project Description
+Problem: 
+Organizations face a significant challenge in efficiently and accurately classifying largeamounts of documents-including emails, reports, and messages-at a scale of a million itemsper hour with acceptable accuracy. While advanced AI solutions such as Retrieval-AugmentedGeneration (RAG) and Large Language Models (LLMs) offer powerful classification capabilities,off-the-shelf LLMs are typically too slow and expensive to deploy at this scale, creating abottleneck that hinders the scalable and cost-effective adoption of AI-driven classification systems in environments where both speed and accuracy are essential.
+
+AI Solution: 
+AI can streamline document classification by combining the speed of traditional machine learning with the reasoning capabilities of agentic AI. High-confidence, routine cases are processed using fast, parallelized traditional models such as SVMs or Random Forests, which enable the system to classify over 1M documents per hour on local hardware. For the small percentage of documents that are ambiguous or require nuanced interpretation of guidelines, the system employs agentic AI powered by large language models to deliver context-aware decisions.
+The system includes a model selector that intelligently routes documents based on confidence thresholds and cost-efficiency—prioritizing traditional ML for approximately 90% of cases and reserving LLM processing for the remaining 10% where human-like reasoning is needed. It provides evidence for each classification and allows users to override decisions with justifications. These corrections are continuously fed back into the system to train lightweight correction models, improving future accuracy.
+This hybrid AI solution can be integrated across internal platforms—such as document repositories, communication tools, and workflow systems—to classify both current and legacy content. It supports reclassification of merged or restructured documents and enforces consistent policy compliance, ultimately enhancing data governance, information security, and operational efficiency.
+
+
+
+AI Solution
+A hybrid system combining traditional ML models (e.g., SVM, Random Forest) for high-speed bulk classification and agentic AI (LLM-based reasoning) for ambiguous cases.
+Model Selector: Routes documents to optimal classifiers using cost-aware rules (traditional ML for 90% routine cases; agentic AI for 10% edge cases requiring guideline interpretation).
+Efficiency: Processes 1M+/hour on local hardware via parallelized traditional ML pipelines (Python).
+Cost Control: Limits expensive LLM calls to low-confidence predictions.
+Learning Loop: User overrides train lightweight "correction models" to refine future routing/classification.
+
+
+Baseline model evaluation
+With balanced data, ensemble models and regression model perform relatively. These results validate ML as an efficient solution for most routine cases. Gradient boosting, logistic regression and random forests score the highest accuracies on the test set.
+
+
+
+
+File extension distribution
+While categories are balanced, file formats are diverse to ensure generalization PDf remains dominant, but classes like .docx, .xlsx, images and emails are present supporting multimodal handling.
+ 
+
+
+Recall, F1-score and precision
+Gradient Boosting, Logistic Regression, and Random Forest achieved the highest scores, with accuracy, precision, recall, and F1-scores all around 0.984–0.985. Naive Bayes and SVM also performed well, though with slightly lower scores. These results suggest that ML models, particularly ensemble methods, are highly effective for document classification, providing reliable and robust predictions across diverse document types.
+
+Confusion matrix for the best model
+To further identify the misclassifications gradient boosting made, we drill down on the confusion matrix. The model struggled with semantically similar content in forms classified as questionnaires and resume. This is observed across news articles and scientific publications. These subtle misclassifications are what this solution aims to solve using the hybrid approach.  
+
+
+
+Classification latency
+
+The evaluation of model inference latency reveals that Logistic Regression and Naive Bayes offer the fastest prediction times, with latencies as low as 0.0025 ms per document. Random Forest and Gradient Boosting also demonstrate low latency, making them suitable for high-throughput applications. SVM exhibits significantly higher latency, which may limit its practicality for real-time applications.
+
+
+
+Outcome
+Maintain accuracy (agentic AI) and speed/cost (traditional ML) while maintaining audit trails for governance and compliance. Metrics ensure transparency in system behavior and resource allocation.
+
+
+
+What does success look like?
+Dimension
+Target definition
+Metric(s)
+Throughput
+System processes at least 1,000,000 documents/messages per hour on standard local hardware
+Documents/hour
+Accuracy
+Achieves ≥ 95% classification accuracy on routine cases; ≥ 90% on ambiguous/edge cases
+Accuracy, F1-score
+Cost Efficiency
+Keeps LLM/API cost below $0.01 per 1,000 documents (routine), $0.10 per 1,000 (ambiguous cases)
+Cost per 1,000 docs
+Auditability
+100% of ambiguous cases generate an auditable reasoning trail (policy clause references, logic steps)
+% with audit trail
+Adaptability
+User corrections reduce future misclassifications by ≥ 50% within 1 month of deployment
+Correction impact (delta error)
+
+Literature Review
+
+Paper Title
+Focus Area
+Key Contributions
+Project Relevance
+Scaling Neural Document Classification with Dynamic Batch Optimization (2025)https://blog.brainpool.ai/ai-model-performance-and-cost-efficiency-in-document-classification-a-brainpool-analysis/
+Real-time optimization of batch sizes and computational resources for neural networks in high-throughput document pipelines.
+Introduces dynamic batching that adjusts batch sizes based on document complexity (short emails vs. lengthy reports) to maximize GPU utilization.
+Implements a priority queue system where low-confidence predictions are reprocessed with context-aware models.
+Achieves 1.2M documents/hour on a single A100 GPU for mixed document types (emails: 1.8M/hr, reports: 900K/hr).
+Reduces latency variance by 73% compared to static batching approaches
+93% F1
+
+Directly addresses your throughput target (1M+/hour) with hardware-aware optimizations. The dynamic batching strategy aligns with your hybrid system’s need to handle diverse document types efficiently.
+Zhijian Li, Stefan Larson, Kevin Leach. Vanderbilt University. Published in arXiv and referenced in IEEE-related research(2025)https://arxiv.org/html/2410.01166v2
+Proposes a lightweight, supervised learning approach for rapid document classification using only file names, bypassing the need to process full document content.
+Achieves inference speeds 442x faster than complex deep learning models, making it suitable for processing millions of documents per hour.
+Offers a practical solution for time-sensitive, large-scale scenarios such as digital forensics, legal review, and sensitive data identification.
+
+
+Rapid, scalable first-pass classification for millions/hour
+The 25th IEEE International Conference on Scalable Computing and Communications (ScalCom 2025), August 2025.https://ieee-swc-2025.github.io/scalcom/
+
+Scalable ML & AI systems
+Parallel/distributed models, cloud/edge deployment
+Latest scalable AI for million-scale document processing
+
+Literature Review
+
+Paper Title
+Focus Area
+Key Contributions
+Project Relevance
+Concept Drift Detection in Streaming Document Classification (2025)
+Triggers automated retraining of traditional ML models while maintaining LLM fallback during updates.
+Reduces misclassifications during distribution shifts by 41% compared to static models
+
+Real-time distribution monitoring
+89% accuracy
+Throughput of 1.1M streams/hour
+
+
+Adapts to policy/format changes
+Multimodal Deep Neural Networks for Digitized Document Classification(Published: May 2024, Computer Systems Science and Engineering, Open Access, IEEE-indexed)1
+https://www.techscience.com/csse/v48n3/56527/html
+SOTA Deep Learning for Document Classification
+Conv2D model, multimodal features, imbalanced data handling, 94%+ accuracy
+Efficient and accurate large-scale document classification
+Superior Performance (94.84% accuracy, 94.79% precision, 94.62% recall, 94.43% F-score, and 94.07% AUC-ROC, outperforming traditional machine learning models)
+Imbalanced Data Handling
+Generalizability: Validated on both a custom dataset and the ICDAR 2017 benchmark, demonstrating strong performance across diverse document types and formats.
+Practical Evaluation Framework (Provides an exhaustive evaluation approach, ensuring both accuracy and interpretability, thus facilitating adoption in operational environments.)
+
+High-throughput, accurate, and generalizable classification
+Systematic Review (2024)
+
+ML for Document Classification
+SVM vs. deep learning, scalability, interpretability
+Latest scalable AI for million-scale document processing
+Hybrid AI Pipelines (2025)
+Real-world Hybrid Systems
+LLM+ML+VLM routing, improved coverage
+Validates hybrid, cost-efficient pipeline
+
+Literature Review
+
+Paper Title
+Focus Area
+Key Contributions
+Project Relevance
+Leveraging LLaMA2 for Improved Document Classification in English
+
+https://peerj.com/articles/cs-2740/
+Evaluates use of LLama2 embeddings and transformer architectures to get embedding features which are then fed to ML models to classify documents
+Demonstrates superiority over BERT and RoBERTA embeddings using ml models. Achieves a 93% with a random forest model. embedding model is hosted in a 3060 GPU with 12GB Vram and ML models in a 32 gb Ram cpu.
+
+Highlights use of LLMs and Ml in a hybrid classification process. can be used for low confidence documents from Ml classifier
+A Systematic Review Highlighting Insights on the Task of Document Classification using Machine Learning Techniques
+
+
+
+
+https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4946728
+
+Current research problems
+Reliance on filenames only. The method ignores file content and additional metadata, so non‑indicative or generic filenames (like “document.pdf”) are unclassifiable with high confidence and are deferred to heavier models. Our hybrid approach, aims to supplement this with AI based content analysis for such cases.
+The classifier misclassifies  filenames  without clear category cues, leading to low confidence scores and deferral; these are explicitly treated as a separate “negative”/ambiguous category
+Tokenizer limitations. The universal tokenizer fails on concatenated filenames without delimiters, affecting ~3.4% of samples; the authors mitigate via TF‑IDF–selected keywords added to BERT/trie tokenizer, but this is incomplete. Our approach incorporates AI language modelling to better interpret concatenated file names instead of relying solely on the tokenizer.
+Limited scope and generalization. Trained on specific categories (15 types) from curated datasets; performance on out‑of‑scope or rare categories is limited, even though a “negative class” helps somewhat by acting as a holder class for all unknown classes. AI systems are known to be adaptive as they are trained on broader taxonomies compared to ML models making them good for generalization.
+
+Proposed System Architecture I
+
+Proposed System Architecture II
+
+Agent frameworks comparison
+Crew AI provides role based agents. Lightweight agents for each task. Self hosting is free just pay for model calls
+
+Langgraph is graph based and has a very strong evaluation system. Has robust tracing ecosystem with access to langsmith
+
+ 
+
+Data profiling implementation
+Current Data Profiling Capabilities:
+• Dataset Analysis: 15,000 samples across 16 balanced document categories (1000 samples each)
+• File Extension Profiling: Comprehensive analysis of .pdf (dominant), .docx, .xlsx, .tif, .png, .jpg formats
+• Feature Engineering Profiling: TF-IDF vectorization (1000 features), n-gram analysis (1-2), keyword density mapping
+• Business Category Analysis: 16 categories with keyword matching (letter, form, email, handwritten, advertisement, etc.)
+• Performance Profiling: Model accuracy matrices, confusion matrices, feature importance rankings
+
+Technical Implementation:
+• Automated data visualization pipeline  generates distribution charts
+• Statistical profiling includes filename pattern analysis, extension correlation, category balance verification
+• Feature extraction profiling: 
+  - Text features: Length, word count, character patterns
+  - Business features: Category-specific keyword detection
+  - Structural features: File extension classification, naming conventions
+• Model evaluation profiling: Cross-validation, learning curves, performance comparison across 5 ML algorithms
+
+
+Milestones

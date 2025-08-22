@@ -12,8 +12,10 @@ import warnings
 warnings.filterwarnings('ignore')
 from document_classifier import DocumentClassifier
 
-plt.style.use('seaborn-v0_8')
+# Use modern matplotlib/seaborn styling
+plt.style.use('default')
 sns.set_palette("husl")
+sns.set_theme(style="whitegrid")
 
 def load_and_analyze_data():
     """Load and analyze the cleaned dataset"""    

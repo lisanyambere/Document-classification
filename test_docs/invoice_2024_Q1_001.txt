@@ -1,0 +1,20 @@
+INVOICE #INV-2024-001
+Date: March 15, 2024
+Due Date: April 15, 2024
+
+Bill To:
+ABC Corporation
+123 Business Street
+New York, NY 10001
+
+Description                    Qty    Rate      Amount
+Software License               1      $2,500    $2,500.00
+Technical Support             12      $150      $1,800.00
+Implementation Services        8      $200      $1,600.00
+
+                              Subtotal: $5,900.00
+                              Tax (8%): $472.00
+                              TOTAL: $6,372.00
+
+Payment Terms: Net 30 days
+Thank you for your business!
