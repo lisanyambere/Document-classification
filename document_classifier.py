@@ -1,378 +1,160 @@
 import numpy as np
 import pandas as pd
 import re
-import nltk
-from nltk.corpus import stopwords
-from nltk.tokenize import word_tokenize
-from nltk.stem import WordNetLemmatizer
-from sklearn.feature_extraction.text import TfidfVectorizer, CountVectorizer
-from sklearn.model_selection import train_test_split, cross_val_score, GridSearchCV
+import os
+import json
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.svm import SVC
 from sklearn.naive_bayes import MultinomialNB
-from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.preprocessing import LabelEncoder
-import matplotlib.pyplot as plt
-import seaborn as sns
-from wordcloud import WordCloud
 import joblib
-import os
 from tqdm import tqdm
 import warnings
 warnings.filterwarnings('ignore')
 
-
-try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
-    nltk.download('punkt')
-
-try:
-    nltk.data.find('corpora/stopwords')
-except LookupError:
-    nltk.download('stopwords')
-
-try:
-    nltk.data.find('corpora/wordnet')
-except LookupError:
-    nltk.download('wordnet')
+# This classifier is INTENTIONALLY filename-based. It trains 5 models for experimentation.
 
 class DocumentClassifier:
     def __init__(self):
         self.label_encoder = LabelEncoder()
-        self.vectorizer = None
+        self.vectorizer = TfidfVectorizer(max_features=1000, ngram_range=(1, 2))
         self.models = {}
         self.best_model = None
         self.best_model_name = None
-        
-        # RVL-CDIP document categories 
         self.document_categories = {
-            'letter': ['letter', 'correspondence', 'business_letter', 'formal_letter'],
-            'form': ['form', 'application', 'registration_form', 'survey_form'],
-            'email': ['email', 'mail', 'correspondence', 'communication'],
-            'handwritten': ['handwritten', 'note', 'manuscript', 'written'],
-            'advertisement': ['advertisement', 'ad', 'marketing', 'promotion'],
-            'scientific_report': ['scientific_report', 'research_report', 'study_report', 'analysis_report'],
-            'scientific_publication': ['publication', 'paper', 'article', 'research_paper'],
-            'specification': ['specification', 'tech_spec', 'product_spec', 'technical_spec'],
-            'file_folder': ['folder', 'directory', 'file_organizer', 'document_folder'],
-            'news_article': ['news_article', 'article', 'news', 'press_article'],
-            'budget': ['budget', 'financial_budget', 'budget_plan', 'budget_report'],
-            'invoice': ['invoice', 'bill', 'receipt', 'payment_invoice'],
-            'presentation': ['presentation', 'slides', 'deck', 'powerpoint'],
-            'questionnaire': ['questionnaire', 'survey', 'poll', 'feedback_form'],
-            'resume': ['resume', 'cv', 'application', 'curriculum_vitae'],
-            'memo': ['memo', 'memorandum', 'internal_memo', 'business_memo']
+            'letter': ['letter'], 'form': ['form'], 'email': ['email'], 'advertisement': ['ad'],
+            'scientific_report': ['report'], 'scientific_publication': ['publication', 'paper'],
+            'specification': ['spec'], 'news_article': ['news', 'article'], 'budget': ['budget'],
+            'invoice': ['invoice', 'bill', 'receipt'], 'presentation': ['presentation', 'slides'],
+            'questionnaire': ['questionnaire', 'survey'], 'resume': ['resume', 'cv'], 'memo': ['memo']
         }
-    
+
     def preprocess_filename(self, filename):
-        # Remove file extension
-        name = os.path.splitext(filename)[0]
-        
-        # Convert to lowercase
-        name = name.lower()
-        
-        # Replace underscores, hyphens, and dots with spaces
+        name = os.path.splitext(filename)[0].lower()
         name = re.sub(r'[._-]', ' ', name)
-        
-        # Remove numbers and special characters
-        name = re.sub(r'[0-9]', '', name)
-        name = re.sub(r'[^a-zA-Z\s]', '', name)
-        
-        # Remove extra whitespace
-        name = ' '.join(name.split())
-        
-        return name
-    
+        name = re.sub(r'[^a-z\s]', '', name)
+        return ' '.join(name.split())
+
     def extract_features(self, filenames):
-        """Extract various features from filenames"""
-        features = []
-        
-        for filename in tqdm(filenames, desc="Extracting features"):
+        features_list = []
+        for filename in tqdm(filenames, desc="Extracting filename features"):
             processed_name = self.preprocess_filename(filename)
-            
-            # Basic features
-            feature_dict = {
-                'length': len(processed_name),
-                'word_count': len(processed_name.split()),
-                'has_numbers': bool(re.search(r'\d', filename)),
-                'has_underscore': '_' in filename,
-                'has_hyphen': '-' in filename,
-                'has_dot': '.' in filename,
-                'extension_pdf': 1 if filename.lower().endswith('.pdf') else 0,
-                'extension_tif': 1 if filename.lower().endswith('.tif') else 0,
-                'extension_png': 1 if filename.lower().endswith('.png') else 0,
-                'extension_docx': 1 if filename.lower().endswith('.docx') else 0,
-                'extension_pptx': 1 if filename.lower().endswith('.pptx') else 0,
-                'extension_xlsx': 1 if filename.lower().endswith('.xlsx') else 0,
-                'processed_text': processed_name
-            }
-            
-            # Check for document category keywords
+            feature_dict = {'processed_text': processed_name}
             for category, keywords in self.document_categories.items():
-                feature_dict[f'contains_{category}'] = any(
-                    keyword in processed_name for keyword in keywords
-                )
-            
-            features.append(feature_dict)
+                feature_dict[f'contains_{category}'] = any(kw in processed_name for kw in keywords)
+            features_list.append(feature_dict)
+        return pd.DataFrame(features_list)
+
+    def train_and_evaluate(self, df_path, filename_column='filename', label_column='label'):
+        print("--- Starting Full ML Model Training and Evaluation ---")
+        df = pd.read_csv(df_path)
         
-        return pd.DataFrame(features)
-    
-    def prepare_data(self, data_path):
-        """Prepare the dataset for training"""
-        df = pd.read_csv(data_path)
-        features_df = self.extract_features(df['filename'])
+        features_df = self.extract_features(df[filename_column])
+        text_features = self.vectorizer.fit_transform(features_df['processed_text'])
+        text_features_df = pd.DataFrame(text_features.toarray(), columns=self.vectorizer.get_feature_names_out())
+        X = pd.concat([features_df.drop('processed_text', axis=1), text_features_df], axis=1)
+        y = self.label_encoder.fit_transform(df[label_column])
         
-        # Combine features with labels
-        df_combined = pd.concat([features_df, df['label']], axis=1)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
         
-        # Encode labels
-        df_combined['label_encoded'] = self.label_encoder.fit_transform(df_combined['label'])
-        
-        return df_combined
-    
-    def create_text_features(self, df):
-        """Create text-based features using TF-IDF"""
-        
-        # TF-IDF vectorization
-        self.vectorizer = TfidfVectorizer(
-            max_features=1000,
-            ngram_range=(1, 2),
-            stop_words='english',
-            min_df=2,
-            max_df=0.95
-        )
-        
-        text_features = self.vectorizer.fit_transform(df['processed_text'])
-        
-        # Convert to DataFrame
-        text_features_df = pd.DataFrame(
-            text_features.toarray(),
-            columns=[f'tfidf_{i}' for i in range(text_features.shape[1])]
-        )
-        
-        return text_features_df
-    
-    def train_models(self, X_train, y_train):
-        """Train multiple traditional ML models"""        
-        
-        # Define models
-        models = {
-            'Random Forest': RandomForestClassifier(n_estimators=100, random_state=42),
-            'Gradient Boosting': GradientBoostingClassifier(n_estimators=100, random_state=42),
+        models_to_train = {
             'Logistic Regression': LogisticRegression(max_iter=1000, random_state=42),
-            'SVM': SVC(kernel='rbf', random_state=42),
-            'Naive Bayes': MultinomialNB()
+            'Random Forest': RandomForestClassifier(n_estimators=100, random_state=42),
+            'SVM': SVC(kernel='linear', probability=True, random_state=42), # probability=True is key
+            'Naive Bayes': MultinomialNB(),
+            'Gradient Boosting': GradientBoostingClassifier(n_estimators=100, random_state=42)
         }
-        
-        # Train each model
-        for name, model in tqdm(models.items(), desc="Training models"):
-            try:
-                model.fit(X_train, y_train)
-                self.models[name] = model
-                print(f"SUCCESS: {name} trained successfully")
-            except Exception as e:
-                print(f"FAILED: {name} failed: {str(e)}")
-    
-    def evaluate_models(self, X_test, y_test):
-        """Evaluate all trained models"""        
+
+        print("\n--- Training All Models ---")
+        for name, model in models_to_train.items():
+            print(f"Training {name}...")
+            model.fit(X_train, y_train)
+            self.models[name] = model
+
+        print("\n--- Evaluating All Models ---")
         results = {}
-        
         for name, model in self.models.items():
             y_pred = model.predict(X_test)
             accuracy = accuracy_score(y_test, y_pred)
             results[name] = accuracy
-            print(f"{name}: {accuracy:.4f}")
-        
+            print(f"{name} Accuracy: {accuracy:.4f}")
 
-        
-        # Find best model
         self.best_model_name = max(results, key=results.get)
         self.best_model = self.models[self.best_model_name]
+        print(f"\nBest performing model is '{self.best_model_name}' with accuracy: {results[self.best_model_name]:.4f}")
         
-        print(f"\nBest model: {self.best_model_name} (Accuracy: {results[self.best_model_name]:.4f})")
-        
-        return results
-    
-    def detailed_evaluation(self, X_test, y_test, model_name=None):
-        """Detailed evaluation of a specific model"""
-        if model_name is None:
-            model_name = self.best_model_name
-        
-        model = self.models[model_name]
-        y_pred = model.predict(X_test)
-        
-        print(f"\nDetailed evaluation for {model_name}:")
-        print("=" * 50)
-        print(f"Accuracy: {accuracy_score(y_test, y_pred):.4f}")
-        print("\nClassification Report:")
+        self.detailed_evaluation(X_test, y_test)
+        self._save_evaluation_results(results, self.best_model_name)
+
+    def detailed_evaluation(self, X_test, y_test):
+        print(f"\n--- Detailed Report for Best Model: {self.best_model_name} ---")
+        y_pred = self.best_model.predict(X_test)
         print(classification_report(y_test, y_pred, target_names=self.label_encoder.classes_))
         
-        # Confusion matrix
         cm = confusion_matrix(y_test, y_pred)
         plt.figure(figsize=(10, 8))
         sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
                    xticklabels=self.label_encoder.classes_,
                    yticklabels=self.label_encoder.classes_)
-        plt.title(f'Confusion Matrix - {model_name}')
+        plt.title(f'Confusion Matrix - {self.best_model_name}')
         plt.ylabel('True Label')
         plt.xlabel('Predicted Label')
-        plt.xticks(rotation=45)
-        plt.yticks(rotation=0)
         plt.tight_layout()
-        plt.savefig(f'confusion_matrix_{model_name.replace(" ", "_")}.png', dpi=300, bbox_inches='tight')
-        plt.show()
-    
-    def save_models(self, output_dir='models'):
-        """Save trained models"""
-        os.makedirs(output_dir, exist_ok=True)
+        os.makedirs('visualizations', exist_ok=True)
+        plt.savefig('visualizations/confusion_matrix_best_model.png')
+        plt.close()
+        print("Confusion matrix for the best model saved to 'visualizations/'.")
+
+    def predict(self, filenames: list):
+        if self.best_model is None:
+            raise ValueError("Model is not loaded or trained.")
         
-        # Save best model
+        features_df = self.extract_features(filenames)
+        text_features = self.vectorizer.transform(features_df['processed_text'])
+        text_features_df = pd.DataFrame(text_features.toarray(), columns=self.vectorizer.get_feature_names_out())
+        X_new = pd.concat([features_df.drop('processed_text', axis=1), text_features_df], axis=1)
+        
+        probabilities = self.best_model.predict_proba(X_new)
+        best_class_indices = np.argmax(probabilities, axis=1)
+        confidences = probabilities[np.arange(len(best_class_indices)), best_class_indices]
+        predictions_encoded = self.best_model.predict(X_new)
+        predicted_labels = self.label_encoder.inverse_transform(predictions_encoded)
+        
+        return list(zip(predicted_labels, confidences))
+
+    def save_model_artifacts(self, output_dir='models'):
+        os.makedirs(output_dir, exist_ok=True)
         joblib.dump(self.best_model, os.path.join(output_dir, 'best_model.pkl'))
         joblib.dump(self.vectorizer, os.path.join(output_dir, 'vectorizer.pkl'))
         joblib.dump(self.label_encoder, os.path.join(output_dir, 'label_encoder.pkl'))
-        
-        # Save all models
-        for name, model in self.models.items():
-            joblib.dump(model, os.path.join(output_dir, f'{name.replace(" ", "_")}.pkl'))
-        
-        print(f"Models saved to {output_dir}/")
-    
-    def predict(self, filenames):
-        """Predict categories for new filenames"""
-        if self.best_model is None:
-            raise ValueError("No trained model available. Please train the model first.")
-        
-        # Extract features
-        features_df = self.extract_features(filenames)
-        
-        # Create text features using the fitted vectorizer
-        text_features = self.vectorizer.transform(features_df['processed_text'])
-        
-        # Convert to DataFrame
-        text_features_df = pd.DataFrame(
-            text_features.toarray(),
-            columns=[f'tfidf_{i}' for i in range(text_features.shape[1])]
-        )
-        
-        # Combine features
-        X = pd.concat([features_df.drop('processed_text', axis=1), text_features_df], axis=1)
-        
-        # Make predictions
-        predictions = self.best_model.predict(X)
-        predicted_labels = self.label_encoder.inverse_transform(predictions)
-        
-        return predicted_labels
-    
-    def analyze_feature_importance(self, model_name=None):
-        """Analyze feature importance for tree-based models"""
-        if model_name is None:
-            model_name = self.best_model_name
-        
-        # Check if models exist and are trained
-        if not hasattr(self, 'models') or not self.models or model_name is None:
-            print("No trained models available for feature importance analysis.")
-            return None
-            
-        model = self.models[model_name]
-        
-        if hasattr(model, 'feature_importances_'):
-            # Check if feature_columns exists, if not skip analysis
-            if not hasattr(self, 'feature_columns') or self.feature_columns is None:
-                print(f"Feature columns not available for {model_name}. Skipping feature importance analysis.")
-                return None
-                
-            # Get feature names
-            feature_names = [col for col in self.feature_columns if col != 'processed_text']
-            
-            # Get feature importance
-            importances = model.feature_importances_
-            
-            # Create DataFrame
-            importance_df = pd.DataFrame({
-                'feature': feature_names,
-                'importance': importances
-            }).sort_values('importance', ascending=False)
-            
-            # Plot top features
-            plt.figure(figsize=(12, 8))
-            top_features = importance_df.head(20)
-            sns.barplot(data=top_features, x='importance', y='feature')
-            plt.title(f'Top 20 Feature Importances - {model_name}')
-            plt.xlabel('Importance')
-            plt.tight_layout()
-            plt.savefig(f'feature_importance_{model_name.replace(" ", "_")}.png', dpi=300, bbox_inches='tight')
-            plt.show()
-            
-            return importance_df
-        else:
-            print(f"{model_name} doesn't support feature importance analysis")
-            return None
+        print(f"\nBest model ('{self.best_model_name}') and artifacts saved to '{output_dir}/'")
+
+    def _save_evaluation_results(self, results, best_model_name, output_dir='visualizations'):
+        os.makedirs(output_dir, exist_ok=True)
+        output_path = os.path.join(output_dir, 'model_results.json')
+        data_to_save = {
+            'model_accuracies': results,
+            'best_model_name': best_model_name,
+        }
+        with open(output_path, 'w') as f:
+            json.dump(data_to_save, f, indent=4)
+        print(f"Evaluation results for all models saved to '{output_path}'")
 
 def main():
-    """Main execution function"""
-    # Initialize classifier
-    classifier = DocumentClassifier()
-    
-    # Prepare data
-    data_path = "business_documents_dataset_cleaned.csv"
-    if not os.path.exists(data_path):
-        print("Cleaned dataset not found. Please ensure 'business_documents_dataset_cleaned.csv' exists.")
+    dataset_path = "business_documents_dataset_cleaned.csv"
+    if not os.path.exists(dataset_path):
+        print(f"Error: Dataset '{dataset_path}' not found.")
         return
-    
-    df = classifier.prepare_data(data_path)
-    
-    # Create text features
-    text_features_df = classifier.create_text_features(df)
-    
-    # Prepare final feature set
-    feature_columns = [col for col in df.columns if col not in ['label', 'label_encoded', 'processed_text']]
-    X = pd.concat([df[feature_columns], text_features_df], axis=1)
-    y = df['label_encoded']
-    
-    # Store feature columns for later use
-    classifier.feature_columns = X.columns.tolist()
-    
-    # Split data
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
-    
-    print(f"Training set size: {len(X_train)}")
-    print(f"Test set size: {len(X_test)}")
-    print(f"Number of features: {X.shape[1]}")
-    print(f"Number of classes: {len(classifier.label_encoder.classes_)}")
-    
-    # Train models
-    classifier.train_models(X_train, y_train)
-    
-    # Evaluate models
-    results = classifier.evaluate_models(X_test, y_test)
-    
-
-    
-    # Detailed evaluation of best model
-    classifier.detailed_evaluation(X_test, y_test)
-    
-    # Analyze feature importance
-    classifier.analyze_feature_importance()
-    
-    # Save models
-    classifier.save_models()
-    
-    # Example prediction
-    test_filenames = [
-        "invoice_2024_001.pdf",
-        "meeting_minutes_jan_2024.docx",
-        "contract_agreement_v2.pdf",
-        "financial_report_q4_2024.xlsx"
-    ]
-    
-    predictions = classifier.predict(test_filenames)
-    print("\nExample predictions:")
-    for filename, pred in zip(test_filenames, predictions):
-        print(f"{filename} -> {pred}")
+        
+    classifier = DocumentClassifier()
+    classifier.train_and_evaluate(dataset_path)
+    classifier.save_model_artifacts()
 
 if __name__ == "__main__":
-    main() 
+    main()
