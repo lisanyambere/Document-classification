@@ -1,0 +1,10 @@
+INVOICE
+
+To: Client Corp
+From: Our Company Inc.
+Date: 2024-09-15
+
+Item: Consulting Services
+Amount: $1938
+
+Total Due: $1938

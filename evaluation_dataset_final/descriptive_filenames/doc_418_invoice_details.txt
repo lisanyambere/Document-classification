@@ -1,0 +1,8 @@
+Bill To: Customer Name
+Invoice Number: INV-3958
+
+Description: Product A
+Quantity: 2
+Unit Price: $155
+
+Thank you for your business.

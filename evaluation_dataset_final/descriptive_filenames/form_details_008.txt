@@ -1,0 +1,6 @@
+REGISTRATION FORM
+
+Full Name: [________________]
+Email Address: [________________]
+
+I agree to the terms and conditions. (Y/N): [__]

@@ -1,0 +1,19 @@
+niko@iastate.edu (Nikolaus E Schuessler) writes:
+
+
+
+
+I opened the file with a text editor and it looks like:
+
+^Vnetwork storyboardpictPICT8BIM^E^......
+
+I have already tried BinHex which does not seem to work. 
+Any other ideas?
+
+-- 
+
+
+\|/--_   -_-      ----           ###         _- ----------------------
+-0    -_-   --       -__ %~- ____#0        _-   Elizabeth Strickler
+|\     ^                 0\~     /\   /\  -     
+|_(___/ \_    ||_________/     _/  |_/  \_      matess@gsusgi1.gsu.edu

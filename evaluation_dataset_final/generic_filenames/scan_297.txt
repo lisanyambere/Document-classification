@@ -1,0 +1,9 @@
+Curriculum Vitae
+
+Name: Jane Smith
+
+Education:
+- M.S. in Computer Science, University of Technology
+
+Skills:
+- Python, Java, C++, SQL, Git

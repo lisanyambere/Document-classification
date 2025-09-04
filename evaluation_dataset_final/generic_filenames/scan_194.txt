@@ -1,0 +1,8 @@
+John Doe
+(123) 456-7890 | john.doe@email.com
+
+Objective: To obtain a challenging position in software engineering.
+
+Experience:
+- Software Engineer at Tech Solutions (2020-Present)
+- Junior Developer at Web Innovators (2018-2020)

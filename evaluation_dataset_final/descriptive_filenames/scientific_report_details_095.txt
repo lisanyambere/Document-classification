@@ -1,0 +1,11 @@
+In article <1993Apr28.002214.16544@Princeton.EDU> richmond@spiff.Princeton.EDU (Stupendous Man) writes:
+
+Basically the right question, although I was interested in cases closer
+to home where the Sun is behind either a natural object or effective
+shielding.
+
+
+Good point (and thanks for the references).
+-- 
+SVR4 resembles a high-speed collision   | Henry Spencer @ U of Toronto Zoology
+between SVR3 and SunOS.    - Dick Dunn  |  henry@zoo.toronto.edu  utzoo!henry
