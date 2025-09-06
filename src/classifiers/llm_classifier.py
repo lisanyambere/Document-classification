@@ -71,14 +71,14 @@ class GroqAPI(LLM):
         # Get configuration from environment variables
         api_key = api_key or os.getenv("GROQ_API_KEY")
         model_name = model_name or os.getenv("GROQ_MODEL_NAME")
-        temperature = temperature or float(os.getenv("GROQ_TEMPERATURE"))
+        temperature = temperature if temperature is not None else (float(os.getenv("GROQ_TEMPERATURE")) if os.getenv("GROQ_TEMPERATURE") is not None else None)
         base_url = os.getenv("GROQ_BASE_URL")
         
         if not api_key:
             raise ValueError("GROQ_API_KEY not found in environment variables")
         if not model_name:
             raise ValueError("GROQ_MODEL_NAME not found in environment variables")
-        if not temperature:
+        if temperature is None:
             raise ValueError("GROQ_TEMPERATURE not found in environment variables")
         if not base_url:
             raise ValueError("GROQ_BASE_URL not found in environment variables")

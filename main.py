@@ -323,10 +323,146 @@ def main():
     parser.add_argument('--stats', action='store_true', help='Show system statistics')
     parser.add_argument('--output', '-o', help='Output file for results')
     
+    # Evaluation arguments
+    parser.add_argument('--evaluate', action='store_true', 
+                       help='Run comprehensive system evaluation comparing hybrid vs single classifiers')
+    parser.add_argument('--eval-dataset', default='business_documents_dataset_cleaned.csv',
+                       help='Path to evaluation dataset (default: business_documents_dataset_cleaned.csv)')
+    parser.add_argument('--eval-samples', type=int, default=200,
+                       help='Number of samples to evaluate for cost control (default: 200)')
+    parser.add_argument('--eval-test-size', type=float, default=0.2,
+                       help='Fraction of dataset to use for testing (default: 0.2)')
+    
     args = parser.parse_args()
     
     # Initialize system
     classifier = DocumentClassificationInterface()
+    
+    # Run evaluation if requested
+    if args.evaluate:
+        print("Running comprehensive system evaluation...")
+        print("=" * 60)
+        print("This will compare the hybrid system against pure ML and LLM approaches")
+        print("=" * 60)
+        
+        try:
+            from src.evaluation import SystemEvaluator
+            
+            # Initialize evaluator with existing classifiers from interface
+            evaluator = SystemEvaluator(
+                ml_classifier=classifier.ml_classifier,
+                llm_classifier=classifier.llm_classifier,
+                supervisory_agent=classifier.agent
+            )
+            
+            print(f"Loading evaluation dataset: {args.eval_dataset}")
+            print(f"Sample size: {args.eval_samples}")
+            print(f"Test size ratio: {args.eval_test_size}")
+            print()
+            
+            # Run full evaluation
+            report = evaluator.run_full_evaluation(
+                data_path=args.eval_dataset,
+                max_samples=args.eval_samples,
+                test_size=args.eval_test_size
+            )
+            
+            # Display results
+            print("\n" + "=" * 60)
+            print("EVALUATION RESULTS")
+            print("=" * 60)
+            
+            # Dataset info
+            print(f"Dataset: {report['dataset_info']['evaluated_documents']} documents evaluated")
+            print(f"Categories: {report['dataset_info']['unique_categories']} unique categories")
+            
+            # Accuracy comparison
+            print("\nACCURACY COMPARISON:")
+            for approach, accuracy in report['accuracy_comparison'].items():
+                print(f"  {approach.replace('_', ' ').title():12}: {accuracy:.3f} ({accuracy*100:.1f}%)")
+            
+            # Speed comparison  
+            if 'speed_comparison' in report:
+                print("\nSPEED COMPARISON (avg processing time):")
+                for approach, metrics in report['speed_comparison'].items():
+                    if isinstance(metrics, dict) and 'avg_time_ms' in metrics:
+                        docs_per_hour = metrics.get('theoretical_docs_per_hour', 0)
+                        print(f"  {approach.replace('_', ' ').title():12}: {metrics['avg_time_ms']:.2f}ms ({docs_per_hour:,.0f} docs/hour)")
+            
+            # Cost analysis
+            if 'cost_analysis' in report:
+                print("\nCOST ANALYSIS (per 1,000 documents):")
+                for approach, metrics in report['cost_analysis'].items():
+                    if isinstance(metrics, dict) and 'cost_per_1k_docs' in metrics:
+                        print(f"  {approach.replace('_', ' ').title():12}: ${metrics['cost_per_1k_docs']:.4f}")
+            
+            # Routing analysis  
+            if 'routing_analysis' in report:
+                routing = report['routing_analysis']
+                print("\nROUTING ANALYSIS:")
+                print(f"  ML Routing:     {routing.get('ml_routing_percentage', 0):.1f}%")
+                print(f"  LLM Routing:    {routing.get('llm_routing_percentage', 0):.1f}%")
+                print(f"  Total Decisions: {routing.get('total_routing_decisions', 0)}")
+            
+            # Success criteria check
+            if 'success_criteria_check' in report:
+                criteria = report['success_criteria_check']
+                print("\nSUCCESS CRITERIA CHECK (PDF Requirements):")
+                
+                for criterion, data in criteria.items():
+                    if criterion == 'overall_success':
+                        continue
+                    
+                    status = "PASS" if data['met'] else "FAIL"
+                    if criterion == 'accuracy_target':
+                        print(f"  Accuracy >=95%:     {status} ({data['actual']:.1f}% vs {data['target']:.1f}%)")
+                    elif criterion == 'throughput_target':
+                        print(f"  Throughput >=1M/hr:  {status} ({data['actual']:,.0f} vs {data['target']:,})")
+                    elif criterion == 'cost_target':
+                        print(f"  Cost <=$0.01/1K:    {status} (${data['actual']:.4f} vs ${data['target']:.4f})")
+                    elif criterion == 'routing_target':
+                        print(f"  ML routing 85-95%:  {status} ({data['actual']:.1f}% vs {data['target_range']})")
+                    elif criterion == 'auditability_target':
+                        print(f"  Auditability 100%:  {status} ({data['actual']:.1f}%)")
+                
+                if 'overall_success' in criteria:
+                    overall = criteria['overall_success']
+                    print(f"\nOVERALL SUCCESS RATE: {overall['targets_met']}/{overall['total_targets']} targets met ({overall['success_rate_percent']:.1f}%)")
+            
+            # Save detailed report if output specified
+            if args.output:
+                import json
+                with open(args.output, 'w') as f:
+                    json.dump(report, f, indent=2)
+                print(f"\nDetailed report saved to: {args.output}")
+                
+                # Also save CSV version
+                csv_output = args.output.replace('.json', '.csv') if args.output.endswith('.json') else args.output + '.csv'
+                try:
+                    evaluator.save_detailed_results(csv_output)
+                    print(f"Detailed results saved to: {csv_output}")
+                except Exception as e:
+                    print(f"Note: Could not save CSV results: {e}")
+            
+            print("\n" + "=" * 60)
+            print("Evaluation completed successfully!")
+            print("=" * 60)
+            
+        except ImportError as e:
+            print(f"Import error: {e}")
+            print("Make sure the evaluation module is properly installed")
+        except FileNotFoundError as e:
+            print(f"Dataset not found: {e}")
+            print(f"Please ensure {args.eval_dataset} exists in the current directory")
+        except Exception as e:
+            print(f"Evaluation failed: {e}")
+            print("\nMake sure you have:")
+            print("1. Valid dataset at the specified path")
+            print("2. Trained ML models in models/ directory")
+            print("3. Valid GROQ_API_KEY in .env file")
+            print("4. All required dependencies installed")
+        
+        return
     
     # Show stats if requested
     if args.stats:
