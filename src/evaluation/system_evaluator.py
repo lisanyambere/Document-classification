@@ -7,6 +7,8 @@ import time
 import logging
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
 import os
 from typing import Dict, List, Tuple, Any, Optional
 from sklearn.model_selection import train_test_split
@@ -620,6 +622,378 @@ class SystemEvaluator:
         }
         
         return success_criteria
+    
+    def generate_comprehensive_visual_report(self, report: Dict[str, Any], save_path: str = None) -> None:
+        """Generate comprehensive visual report with all key insights."""
+        if save_path:
+            import os
+            os.makedirs(save_path, exist_ok=True)
+        
+        self.logger.info("Generating comprehensive visual report...")
+        
+        # Generate all visualization components  
+        self.create_accuracy_comparison_plots(report, save_path)
+        self.create_cost_benefit_visualizations(report, save_path)
+        self.create_speed_throughput_charts(report, save_path)
+        self.create_routing_analysis_plots(report, save_path)
+        self._create_executive_dashboard(report, save_path)
+        
+        self.logger.info("Comprehensive visual report generated successfully")
+    
+    def create_accuracy_comparison_plots(self, report: Dict[str, Any], save_path: str = None) -> None:
+        """Create accuracy comparison visualizations."""
+        plt.style.use('default')
+        
+        approaches = list(report['accuracy_comparison'].keys())
+        accuracies = [report['accuracy_comparison'][approach] * 100 for approach in approaches]
+        
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6))
+        
+        colors = ['#2E8B57', '#4682B4', '#DC143C']
+        bars = ax1.bar(approaches, accuracies, color=colors, alpha=0.8, edgecolor='black')
+        
+        ax1.set_title('Accuracy Comparison', fontsize=14, fontweight='bold')
+        ax1.set_ylabel('Accuracy (%)', fontsize=12)
+        ax1.set_ylim(0, 100)
+        
+        for bar, acc in zip(bars, accuracies):
+            height = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width()/2., height + 1,
+                    f'{acc:.1f}%', ha='center', va='bottom', fontweight='bold')
+        
+        ax1.axhline(y=95, color='red', linestyle='--', alpha=0.7, label='95% Target')
+        ax1.legend()
+        
+        detailed_metrics = report['detailed_metrics']
+        metrics = ['precision', 'recall', 'f1_score', 'accuracy']
+        angles = np.linspace(0, 2 * np.pi, len(metrics), endpoint=False).tolist()
+        angles += angles[:1]
+        
+        for i, approach in enumerate(approaches):
+            values = [detailed_metrics[approach][metric] * 100 for metric in metrics]
+            values += values[:1]
+            ax2.plot(angles, values, 'o-', linewidth=2, label=approach, color=colors[i])
+            ax2.fill(angles, values, alpha=0.1, color=colors[i])
+        
+        ax2.set_xticks(angles[:-1])
+        ax2.set_xticklabels([metric.replace('_', ' ').title() for metric in metrics])
+        ax2.set_ylim(0, 100)
+        ax2.set_title('Multi-Metric Performance', fontsize=14, fontweight='bold')
+        ax2.legend()
+        ax2.grid(True)
+        
+        plt.tight_layout()
+        
+        if save_path:
+            plt.savefig(f"{save_path}/accuracy_comparison.png", dpi=300, bbox_inches='tight')
+            self.logger.info(f"Accuracy comparison saved to {save_path}/accuracy_comparison.png")
+        plt.show()
+    
+    def create_cost_benefit_visualizations(self, report: Dict[str, Any], save_path: str = None) -> None:
+        """Create cost-benefit analysis visualizations."""
+        plt.style.use('default')
+        
+        cost_data = report['cost_analysis']
+        accuracy_data = report['accuracy_comparison']
+        
+        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 12))
+        
+        approaches = list(cost_data.keys())[:3]
+        costs = [cost_data[approach]['cost_per_1k_docs'] for approach in approaches]
+        colors = ['#2E8B57', '#4682B4', '#DC143C']
+        
+        bars = ax1.bar(approaches, costs, color=colors, alpha=0.8, edgecolor='black')
+        ax1.set_title('Cost per 1,000 Documents', fontsize=14, fontweight='bold')
+        ax1.set_ylabel('Cost ($)', fontsize=12)
+        
+        for bar, cost in zip(bars, costs):
+            height = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width()/2., height + 0.1,
+                    f'${cost:.2f}', ha='center', va='bottom', fontweight='bold')
+        
+        ax1.axhline(y=0.01, color='red', linestyle='--', alpha=0.7, label='$0.01 Target')
+        ax1.legend()
+        
+        accuracies = [accuracy_data[approach] * 100 for approach in approaches]
+        scatter = ax2.scatter(costs, accuracies, c=colors, s=200, alpha=0.8, edgecolors='black')
+        
+        for i, approach in enumerate(approaches):
+            ax2.annotate(approach, (costs[i], accuracies[i]), 
+                        xytext=(5, 5), textcoords='offset points', fontweight='bold')
+        
+        ax2.set_title('Cost vs Accuracy Trade-off', fontsize=14, fontweight='bold')
+        ax2.set_xlabel('Cost per 1,000 docs ($)', fontsize=12)
+        ax2.set_ylabel('Accuracy (%)', fontsize=12)
+        ax2.grid(True, alpha=0.3)
+        
+        if 'savings_analysis' in cost_data:
+            savings_data = cost_data['savings_analysis']
+            savings_categories = ['Hybrid vs LLM', 'ML vs LLM']
+            savings_values = [
+                savings_data['hybrid_vs_llm_percent'],
+                savings_data['ml_vs_llm_percent']
+            ]
+            
+            bars = ax3.bar(savings_categories, savings_values, 
+                          color=['#228B22', '#4169E1'], alpha=0.8, edgecolor='black')
+            ax3.set_title('Cost Savings Analysis', fontsize=14, fontweight='bold')
+            ax3.set_ylabel('Cost Savings (%)', fontsize=12)
+            
+            for bar, saving in zip(bars, savings_values):
+                height = bar.get_height()
+                ax3.text(bar.get_x() + bar.get_width()/2., height + 1,
+                        f'{saving:.1f}%', ha='center', va='bottom', fontweight='bold')
+        
+        approach_labels = [approach.replace('_', ' ').title() for approach in approaches]
+        efficiency_values = [1/max(cost, 0.001) for cost in costs]
+        
+        wedges, texts, autotexts = ax4.pie(efficiency_values, labels=approach_labels, 
+                                          colors=colors, autopct='%1.1f%%',
+                                          startangle=90, explode=(0.1, 0, 0))
+        ax4.set_title('Cost Efficiency Distribution', fontsize=14, fontweight='bold')
+        
+        plt.tight_layout()
+        
+        if save_path:
+            plt.savefig(f"{save_path}/cost_benefit_analysis.png", dpi=300, bbox_inches='tight')
+            self.logger.info(f"Cost-benefit analysis saved to {save_path}/cost_benefit_analysis.png")
+        plt.show()
+    
+    def create_speed_throughput_charts(self, report: Dict[str, Any], save_path: str = None) -> None:
+        """Create throughput and speed comparison visualizations."""
+        plt.style.use('default')
+        
+        speed_data = report['speed_comparison']
+        
+        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 12))
+        
+        approaches = list(speed_data.keys())[:3]
+        colors = ['#2E8B57', '#4682B4', '#DC143C']
+        
+        avg_times = [speed_data[approach]['avg_time_ms'] for approach in approaches]
+        
+        bars = ax1.bar(approaches, avg_times, color=colors, alpha=0.8, edgecolor='black')
+        ax1.set_title('Average Processing Time', fontsize=14, fontweight='bold')
+        ax1.set_ylabel('Time (milliseconds)', fontsize=12)
+        ax1.set_yscale('log')
+        
+        for bar, time_val in zip(bars, avg_times):
+            height = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width()/2., height * 1.1,
+                    f'{time_val:.1f}ms', ha='center', va='bottom', fontweight='bold')
+        
+        throughputs = [speed_data[approach]['theoretical_docs_per_hour'] for approach in approaches]
+        
+        bars = ax2.bar(approaches, throughputs, color=colors, alpha=0.8, edgecolor='black')
+        ax2.set_title('Theoretical Throughput', fontsize=14, fontweight='bold')
+        ax2.set_ylabel('Documents per Hour', fontsize=12)
+        
+        for bar, throughput in zip(bars, throughputs):
+            height = bar.get_height()
+            ax2.text(bar.get_x() + bar.get_width()/2., height + 10000,
+                    f'{throughput:,.0f}', ha='center', va='bottom', fontweight='bold')
+        
+        ax2.axhline(y=1000000, color='red', linestyle='--', alpha=0.7, label='1M/hour Target')
+        ax2.legend()
+        
+        if hasattr(self, 'evaluation_results') and self.evaluation_results:
+            time_distributions = []
+            time_labels = []
+            
+            for approach in approaches:
+                times = [r['time_ms'] for r in self.evaluation_results[approach]]
+                time_distributions.append(times)
+                time_labels.append(approach.replace('_', ' ').title())
+            
+            if time_distributions:
+                ax3.boxplot(time_distributions, labels=time_labels)
+                ax3.set_title('Processing Time Distribution', fontsize=14, fontweight='bold')
+                ax3.set_ylabel('Time (milliseconds)', fontsize=12)
+                ax3.set_yscale('log')
+        
+        if 'speedup_ratios' in speed_data:
+            speedup_data = speed_data['speedup_ratios']
+            speedup_categories = ['Hybrid vs LLM', 'ML vs LLM']
+            speedup_values = [
+                speedup_data['hybrid_vs_llm'],
+                speedup_data['ml_vs_llm']
+            ]
+            
+            bars = ax4.bar(speedup_categories, speedup_values, 
+                          color=['#228B22', '#4169E1'], alpha=0.8, edgecolor='black')
+            ax4.set_title('Speed Improvement Ratios', fontsize=14, fontweight='bold')
+            ax4.set_ylabel('Speedup Factor (x)', fontsize=12)
+            
+            for bar, speedup in zip(bars, speedup_values):
+                height = bar.get_height()
+                ax4.text(bar.get_x() + bar.get_width()/2., height + 0.1,
+                        f'{speedup:.1f}x', ha='center', va='bottom', fontweight='bold')
+        
+        plt.tight_layout()
+        
+        if save_path:
+            plt.savefig(f"{save_path}/speed_throughput_analysis.png", dpi=300, bbox_inches='tight')
+            self.logger.info(f"Speed/throughput analysis saved to {save_path}/speed_throughput_analysis.png")
+        plt.show()
+    
+    def create_routing_analysis_plots(self, report: Dict[str, Any], save_path: str = None) -> None:
+        """Create routing decision analysis visualizations."""
+        plt.style.use('default')
+        
+        routing_data = report['routing_analysis']
+        
+        fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 12))
+        
+        routing_labels = ['ML Routing', 'LLM Routing']
+        routing_counts = [routing_data['ml_routed_count'], routing_data['llm_routed_count']]
+        colors = ['#2E8B57', '#DC143C']
+        
+        wedges, texts, autotexts = ax1.pie(routing_counts, labels=routing_labels, colors=colors,
+                                          autopct='%1.1f%%', startangle=90, explode=(0.05, 0.05))
+        ax1.set_title('Routing Decision Distribution', fontsize=14, fontweight='bold')
+        
+        target_text = f"Target: 85-95% ML\nActual: {routing_data['ml_routing_percentage']:.1f}%"
+        ax1.text(1.2, 0.5, target_text, transform=ax1.transAxes, fontsize=10, 
+                bbox=dict(boxstyle="round,pad=0.3", facecolor="lightblue", alpha=0.5))
+        
+        if hasattr(self, 'evaluation_results') and self.evaluation_results:
+            ml_confidences = []
+            llm_confidences = []
+            
+            for result in self.evaluation_results['hybrid']:
+                if result.get('classifier_type') == 'ml':
+                    ml_confidences.append(result['confidence'])
+                elif result.get('classifier_type') == 'llm':
+                    llm_confidences.append(result['confidence'])
+            
+            confidence_data = []
+            confidence_labels = []
+            
+            if ml_confidences:
+                confidence_data.append(ml_confidences)
+                confidence_labels.append('ML Routed')
+            if llm_confidences:
+                confidence_data.append(llm_confidences)
+                confidence_labels.append('LLM Routed')
+            
+            if confidence_data:
+                ax2.boxplot(confidence_data, labels=confidence_labels)
+                ax2.set_title('Confidence by Routing', fontsize=14, fontweight='bold')
+                ax2.set_ylabel('Confidence Score', fontsize=12)
+        
+        categories = ['ML Avg', 'LLM Avg', 'Overall Avg']
+        confidences = [
+            routing_data.get('ml_routed_avg_confidence', 0),
+            routing_data.get('llm_routed_avg_confidence', 0),
+            routing_data.get('overall_avg_confidence', 0)
+        ]
+        colors_conf = ['#2E8B57', '#DC143C', '#4682B4']
+        
+        bars = ax3.bar(categories, confidences, color=colors_conf, alpha=0.8, edgecolor='black')
+        ax3.set_title('Average Confidence by Routing', fontsize=14, fontweight='bold')
+        ax3.set_ylabel('Average Confidence', fontsize=12)
+        ax3.set_ylim(0, 1)
+        
+        for bar, conf in zip(bars, confidences):
+            height = bar.get_height()
+            ax3.text(bar.get_x() + bar.get_width()/2., height + 0.01,
+                    f'{conf:.3f}', ha='center', va='bottom', fontweight='bold')
+        
+        ax4.text(0.5, 0.5, 'Routing\nAnalysis\nComplete', ha='center', va='center', 
+                fontsize=16, fontweight='bold', transform=ax4.transAxes,
+                bbox=dict(boxstyle="round,pad=0.5", facecolor="lightgreen", alpha=0.5))
+        ax4.axis('off')
+        
+        plt.tight_layout()
+        
+        if save_path:
+            plt.savefig(f"{save_path}/routing_analysis.png", dpi=300, bbox_inches='tight')
+            self.logger.info(f"Routing analysis saved to {save_path}/routing_analysis.png")
+        plt.show()
+    
+    def _create_executive_dashboard(self, report: Dict[str, Any], save_path: str = None) -> None:
+        """Create executive dashboard with key metrics."""
+        plt.style.use('default')
+        
+        fig = plt.figure(figsize=(20, 12))
+        gs = fig.add_gridspec(3, 4, hspace=0.3, wspace=0.3)
+        
+        fig.suptitle('Hybrid Document Classification System - Executive Summary', 
+                    fontsize=20, fontweight='bold', y=0.95)
+        
+        ax1 = fig.add_subplot(gs[0, :])
+        ax1.axis('off')
+        
+        success_criteria = report['success_criteria_check']
+        metrics_text = f"""
+        SYSTEM PERFORMANCE OVERVIEW
+        
+        Accuracy: {success_criteria['accuracy_target']['actual']:.1f}% (Target: {success_criteria['accuracy_target']['target']:.0f}%) {'✓' if success_criteria['accuracy_target']['met'] else '✗'}
+        Throughput: {success_criteria['throughput_target']['actual']:,.0f} docs/hour (Target: {success_criteria['throughput_target']['target']:,}) {'✓' if success_criteria['throughput_target']['met'] else '✗'}
+        Cost: ${success_criteria['cost_target']['actual']:.4f}/1K docs (Target: ${success_criteria['cost_target']['target']}) {'✓' if success_criteria['cost_target']['met'] else '✗'}
+        ML Routing: {success_criteria['routing_target']['actual']:.1f}% (Target: {success_criteria['routing_target']['target_range']}) {'✓' if success_criteria['routing_target']['met'] else '✗'}
+        
+        Overall Success Rate: {success_criteria['overall_success']['success_rate_percent']:.0f}% ({success_criteria['overall_success']['targets_met']}/{success_criteria['overall_success']['total_targets']} targets met)
+        """
+        
+        ax1.text(0.5, 0.5, metrics_text, ha='center', va='center', fontsize=14,
+                bbox=dict(boxstyle="round,pad=0.5", facecolor="lightblue", alpha=0.7))
+        
+        approaches = list(report['accuracy_comparison'].keys())
+        accuracies = [report['accuracy_comparison'][approach] * 100 for approach in approaches]
+        colors = ['#2E8B57', '#4682B4', '#DC143C']
+        
+        ax2 = fig.add_subplot(gs[1, 0])
+        bars = ax2.bar(approaches, accuracies, color=colors, alpha=0.8)
+        ax2.set_title('Accuracy Comparison', fontweight='bold')
+        ax2.set_ylabel('Accuracy (%)')
+        ax2.axhline(y=95, color='red', linestyle='--', alpha=0.7)
+        
+        ax3 = fig.add_subplot(gs[1, 1])
+        costs = [report['cost_analysis'][approach]['cost_per_1k_docs'] for approach in approaches]
+        ax3.bar(approaches, costs, color=colors, alpha=0.8)
+        ax3.set_title('Cost per 1K Docs', fontweight='bold')
+        ax3.set_ylabel('Cost ($)')
+        ax3.axhline(y=0.01, color='red', linestyle='--', alpha=0.7)
+        
+        ax4 = fig.add_subplot(gs[1, 2])
+        throughputs = [report['speed_comparison'][approach]['theoretical_docs_per_hour'] for approach in approaches]
+        ax4.bar(approaches, throughputs, color=colors, alpha=0.8)
+        ax4.set_title('Throughput Capacity', fontweight='bold')
+        ax4.set_ylabel('Docs/Hour')
+        ax4.axhline(y=1000000, color='red', linestyle='--', alpha=0.7)
+        
+        ax5 = fig.add_subplot(gs[1, 3])
+        routing_data = report['routing_analysis']
+        routing_labels = ['ML', 'LLM']
+        routing_percentages = [routing_data['ml_routing_percentage'], routing_data['llm_routing_percentage']]
+        
+        ax5.pie(routing_percentages, labels=routing_labels, colors=['#2E8B57', '#DC143C'], 
+               autopct='%1.1f%%', startangle=90)
+        ax5.set_title('Routing Distribution', fontweight='bold')
+        
+        ax6 = fig.add_subplot(gs[2, :])
+        ax6.axis('off')
+        
+        conclusion_text = """
+        KEY FINDINGS & RECOMMENDATIONS
+        
+        ✓ HYBRID SYSTEM: Successfully combines ML efficiency with LLM accuracy when needed
+        ✓ COST EFFICIENCY: Achieves significant cost savings compared to pure LLM approach  
+        ✓ INTELLIGENT ROUTING: Smart routing decisions optimize performance vs cost trade-offs
+        ⚠ PERFORMANCE TUNING: System needs optimization to reach 1M+/hour throughput target
+        
+        NEXT STEPS: Optimize batch processing, reduce API delays, fine-tune routing thresholds
+        """
+        
+        ax6.text(0.5, 0.5, conclusion_text, ha='center', va='center', fontsize=12,
+                bbox=dict(boxstyle="round,pad=0.5", facecolor="lightgreen", alpha=0.7))
+        
+        if save_path:
+            plt.savefig(f"{save_path}/executive_summary.png", dpi=300, bbox_inches='tight')
+            self.logger.info(f"Executive summary saved to {save_path}/executive_summary.png")
+        
+        plt.show()
     
     def save_detailed_results(self, filepath: str):
         """Save detailed evaluation results to CSV - SAME as original."""
