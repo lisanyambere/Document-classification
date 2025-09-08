@@ -1,0 +1,10 @@
+{
+    "model_accuracies": {
+        "Logistic Regression": 0.9765625,
+        "Random Forest": 0.9765625,
+        "SVM": 0.976875,
+        "Naive Bayes": 0.9765625,
+        "Gradient Boosting": 0.976875
+    },
+    "best_model_name": "SVM"
+}

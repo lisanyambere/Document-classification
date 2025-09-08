@@ -115,13 +115,22 @@ class SystemEvaluator:
         Falls back to CSV approach if test_docs/ doesn't exist.
         """
         
-        # Try real documents approach first
+        # Try real documents approach first, but fall back to CSV if insufficient samples
         test_docs_dir = "test_docs"
         if os.path.exists(test_docs_dir):
-            return self._create_real_document_dataset(test_docs_dir, max_samples, random_state)
+            # Count available real documents
+            available_docs = len([f for f in os.listdir(test_docs_dir) 
+                                if f.endswith(('.txt', '.pdf', '.docx'))])
+            
+            # Use real documents only if we have enough, otherwise use CSV
+            if max_samples is None or available_docs >= max_samples:
+                return self._create_real_document_dataset(test_docs_dir, max_samples, random_state)
+            else:
+                self.logger.info(f"Only {available_docs} real documents available, but {max_samples} requested. Using CSV dataset instead.")
+                return self._create_csv_dataset(data_path or "business_documents_dataset_cleaned.csv", test_size, max_samples, random_state)
         else:
             self.logger.warning("test_docs/ not found, falling back to CSV approach")
-            return self._create_csv_dataset(data_path, test_size, max_samples, random_state)
+            return self._create_csv_dataset(data_path or "business_documents_dataset_cleaned.csv", test_size, max_samples, random_state)
     
     def _create_real_document_dataset(self, test_docs_dir: str, max_samples: Optional[int] = None, 
                                     random_state: int = 42) -> List[Tuple[str, Dict, str]]:
@@ -1214,22 +1223,53 @@ class SystemEvaluator:
                autopct='%1.1f%%', startangle=90)
         ax5.set_title('Routing Distribution', fontweight='bold')
         
+        # Processing Time Distribution Plot
         ax6 = fig.add_subplot(gs[2, :])
-        ax6.axis('off')
         
-        conclusion_text = """
-        KEY FINDINGS & RECOMMENDATIONS
-        
-        ✓ HYBRID SYSTEM: Successfully combines ML efficiency with LLM accuracy when needed
-        ✓ COST EFFICIENCY: Achieves significant cost savings compared to pure LLM approach  
-        ✓ INTELLIGENT ROUTING: Smart routing decisions optimize performance vs cost trade-offs
-        ⚠ PERFORMANCE TUNING: System needs optimization to reach 1M+/hour throughput target
-        
-        NEXT STEPS: Optimize batch processing, reduce API delays, fine-tune routing thresholds
-        """
-        
-        ax6.text(0.5, 0.5, conclusion_text, ha='center', va='center', fontsize=12,
-                bbox=dict(boxstyle="round,pad=0.5", facecolor="lightgreen", alpha=0.7))
+        if hasattr(self, 'evaluation_results') and self.evaluation_results:
+            # Collect processing times for each approach
+            time_data = []
+            time_labels = []
+            
+            for approach in approaches:
+                times = [r['time_ms'] for r in self.evaluation_results[approach]]
+                if times:  # Only add if we have data
+                    time_data.append(times)
+                    time_labels.append(approach.replace('_', ' ').title())
+            
+            if time_data:
+                # Create box plot for processing time distribution
+                bp = ax6.boxplot(time_data, labels=time_labels, patch_artist=True)
+                
+                # Color the box plots to match the theme
+                for patch, color in zip(bp['boxes'], colors[:len(time_data)]):
+                    patch.set_facecolor(color)
+                    patch.set_alpha(0.7)
+                
+                ax6.set_title('Processing Time Distribution Analysis', fontsize=14, fontweight='bold')
+                ax6.set_ylabel('Processing Time (ms)', fontsize=12)
+                ax6.set_yscale('log')  # Log scale for better visualization of time differences
+                ax6.grid(True, alpha=0.3)
+                
+                # Add statistical annotations
+                for i, times in enumerate(time_data):
+                    median_time = np.median(times)
+                    ax6.text(i+1, median_time*1.5, f'Median: {median_time:.1f}ms', 
+                            ha='center', va='bottom', fontsize=10, fontweight='bold')
+            else:
+                # Fallback if no time data available
+                ax6.text(0.5, 0.5, 'Processing Time Distribution\n(No data available for current evaluation)', 
+                        ha='center', va='center', fontsize=14, fontweight='bold',
+                        transform=ax6.transAxes,
+                        bbox=dict(boxstyle="round,pad=0.5", facecolor="lightblue", alpha=0.7))
+                ax6.axis('off')
+        else:
+            # Fallback if no evaluation results
+            ax6.text(0.5, 0.5, 'Processing Time Distribution\n(Run evaluation to see data)', 
+                    ha='center', va='center', fontsize=14, fontweight='bold',
+                    transform=ax6.transAxes,
+                    bbox=dict(boxstyle="round,pad=0.5", facecolor="lightblue", alpha=0.7))
+            ax6.axis('off')
         
         if save_path:
             plt.savefig(f"{save_path}/executive_summary.png", dpi=300, bbox_inches='tight')
