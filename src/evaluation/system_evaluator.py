@@ -397,8 +397,21 @@ class SystemEvaluator:
         its own classifier instances.
         """
         try:
-            # Initialize classifiers in this process
+            # Initialize classifiers in this process and load models
             ml_classifier = DocumentClassifier()
+            
+            # Load ML classifier models (same as agent initialization)
+            try:
+                import joblib
+                model_dir = "models"
+                ml_classifier.best_model = joblib.load(os.path.join(model_dir, 'best_model.pkl'))
+                ml_classifier.vectorizer = joblib.load(os.path.join(model_dir, 'vectorizer.pkl'))
+                ml_classifier.label_encoder = joblib.load(os.path.join(model_dir, 'label_encoder.pkl'))
+                print(f"Chunk {chunk_idx}: ML models loaded successfully")
+            except Exception as e:
+                print(f"Chunk {chunk_idx}: Failed to load ML models: {e}")
+                return {'hybrid': [], 'ml_only': [], 'llm_only': [], 'ground_truth': []}
+            
             llm_classifier = LLMDocumentClassifier()
             agent = DocumentClassificationAgent()
             
@@ -444,18 +457,39 @@ class SystemEvaluator:
             hybrid_result = agent.classify_document(content, metadata)
             hybrid_time = (time.time() - start_time) * 1000
             
-            # 2. Pure ML approach  
+            # 2. Pure ML approach (API expects list, returns tuples)
             start_time = time.time()
-            ml_result = ml_classifier.predict(content, metadata)
+            try:
+                ml_results = ml_classifier.predict([content])  # Pass as list
+                if ml_results and len(ml_results) > 0:
+                    label, confidence = ml_results[0]  # Unpack tuple
+                    ml_result = type('MLResult', (), {
+                        'category': type('Category', (), {'value': label})(),
+                        'confidence': confidence,
+                        'classifier_type': 'ml',
+                        'reasoning': ''
+                    })()
+                else:
+                    raise RuntimeError("ML classifier returned empty results")
+            except Exception as e:
+                # Fallback if ML fails
+                print(f"ML classification failed in process: {e}")
+                ml_result = type('MLResult', (), {
+                    'category': type('Category', (), {'value': 'unknown'})(),
+                    'confidence': 0.0,
+                    'classifier_type': 'ml',
+                    'reasoning': f'ML failed: {e}'
+                })()
             ml_time = (time.time() - start_time) * 1000
             
-            # 3. Pure LLM approach
+            # 3. Pure LLM approach (API uses classify_document)
             try:
                 start_time = time.time()
-                llm_result = llm_classifier.predict(content, metadata)
+                llm_result = llm_classifier.classify_document(content, metadata)
                 llm_time = (time.time() - start_time) * 1000
             except Exception as e:
                 # Use ML fallback if LLM fails
+                print(f"LLM classification failed in process: {e}")
                 llm_result = ml_result
                 llm_time = ml_time
             
@@ -464,7 +498,7 @@ class SystemEvaluator:
                     'prediction': hybrid_result.category.value,
                     'confidence': hybrid_result.confidence,
                     'time_ms': hybrid_time,
-                    'cost_estimate': hybrid_result.cost_estimate or 0.005,
+                    'cost_estimate': getattr(hybrid_result, 'cost_estimate', 0.005),
                     'classifier_type': getattr(hybrid_result, 'classifier_type', 'unknown'),
                     'reasoning': getattr(hybrid_result, 'reasoning', '')
                 },
@@ -810,12 +844,31 @@ class SystemEvaluator:
         
         self.logger.info("Generating comprehensive visual report...")
         
-        # Generate all visualization components  
-        self.create_accuracy_comparison_plots(report, save_path)
-        self.create_cost_benefit_visualizations(report, save_path)
-        self.create_speed_throughput_charts(report, save_path)
-        self.create_routing_analysis_plots(report, save_path)
-        self._create_executive_dashboard(report, save_path)
+        # Generate all visualization components with error handling
+        try:
+            self.create_accuracy_comparison_plots(report, save_path)
+        except Exception as e:
+            print(f"Error in accuracy plots: {e}")
+            
+        try:
+            self.create_cost_benefit_visualizations(report, save_path)
+        except Exception as e:
+            print(f"Error in cost-benefit plots: {e}")
+            
+        try:
+            self.create_speed_throughput_charts(report, save_path)
+        except Exception as e:
+            print(f"Error in speed-throughput plots: {e}")
+            
+        try:
+            self.create_routing_analysis_plots(report, save_path)
+        except Exception as e:
+            print(f"Error in routing analysis plots: {e}")
+            
+        try:
+            self._create_executive_dashboard(report, save_path)
+        except Exception as e:
+            print(f"Error in executive dashboard: {e}")
         
         self.logger.info("Comprehensive visual report generated successfully")
     
@@ -1027,8 +1080,15 @@ class SystemEvaluator:
         routing_counts = [routing_data['ml_routed_count'], routing_data['llm_routed_count']]
         colors = ['#2E8B57', '#DC143C']
         
-        wedges, texts, autotexts = ax1.pie(routing_counts, labels=routing_labels, colors=colors,
-                                          autopct='%1.1f%%', startangle=90, explode=(0.05, 0.05))
+        # Fix NaN error: ensure routing_counts are valid integers
+        routing_counts = [int(x) if not np.isnan(x) and x is not None else 0 for x in routing_counts]
+        
+        # Only create pie chart if we have data
+        if sum(routing_counts) > 0:
+            wedges, texts, autotexts = ax1.pie(routing_counts, labels=routing_labels, colors=colors,
+                                              autopct='%1.1f%%', startangle=90, explode=(0.05, 0.05))
+        else:
+            ax1.text(0.5, 0.5, 'No routing data available', ha='center', va='center', transform=ax1.transAxes)
         ax1.set_title('Routing Decision Distribution', fontsize=14, fontweight='bold')
         
         target_text = f"Target: 85-95% ML\nActual: {routing_data['ml_routing_percentage']:.1f}%"
@@ -1067,6 +1127,9 @@ class SystemEvaluator:
             routing_data.get('overall_avg_confidence', 0)
         ]
         colors_conf = ['#2E8B57', '#DC143C', '#4682B4']
+        
+        # Fix NaN error: replace NaN values with 0
+        confidences = [float(x) if not np.isnan(x) and x is not None else 0.0 for x in confidences]
         
         bars = ax3.bar(categories, confidences, color=colors_conf, alpha=0.8, edgecolor='black')
         ax3.set_title('Average Confidence by Routing', fontsize=14, fontweight='bold')

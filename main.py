@@ -57,6 +57,8 @@ def main():
     parser.add_argument('--output', help='Output file for evaluation results')
     parser.add_argument('--visualize', action='store_true', help='Generate visualization plots during evaluation')
     parser.add_argument('--viz-path', default='./evaluation_plots', help='Directory to save visualization plots')
+    parser.add_argument('--parallel', action='store_true', help='Enable multiprocessing for faster evaluation')
+    parser.add_argument('--workers', type=int, help='Number of parallel workers (default: CPU count)')
     
     args = parser.parse_args()
     
@@ -71,9 +73,13 @@ def main():
             
             # Run full evaluation
             print(f"Evaluating {args.eval_samples} documents...")
+            if args.parallel:
+                print(f"Using multiprocessing with {args.workers or 'CPU count'} workers for maximum throughput")
             report = evaluator.run_full_evaluation(
                 data_path='business_documents_dataset_cleaned.csv',
-                max_samples=args.eval_samples
+                max_samples=args.eval_samples,
+                use_multiprocessing=args.parallel,
+                max_workers=args.workers
             )
             
             print(f"\n{'='*60}")
@@ -183,11 +189,13 @@ def main():
     # Original document classification functionality
     if not args.filepath:
         print("Usage: python main.py <path_to_document> [strategy]")
-        print("   or: python main.py --evaluate [--eval-samples 20] [--visualize] [--viz-path ./plots]")
+        print("   or: python main.py --evaluate [--eval-samples 20] [--parallel] [--visualize]")
         print("Strategies: simple_split, document_length, content_complexity, performance_based, hybrid (default)")
         print("\nEvaluation Options:")
         print("  --evaluate        Run comprehensive system evaluation")
         print("  --eval-samples N  Number of documents to evaluate (default: 20)")
+        print("  --parallel        Enable multiprocessing for faster evaluation (boosts throughput)")
+        print("  --workers N       Number of parallel workers (default: CPU count)")
         print("  --visualize       Generate visualization plots")
         print("  --viz-path DIR    Directory to save plots (default: ./evaluation_plots)")
         print("  --output FILE     Save JSON report to file")
